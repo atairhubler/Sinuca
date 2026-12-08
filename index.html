@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Mira de Sinuca</title>
+<meta name="description" content="Ajudante de mira para sinuca: mostra onde bater na bola, a tabela, a força e onde a branca vai parar.">
+<meta name="theme-color" content="#0e1411">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Mira">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  /* layout: chips de jogadores no topo, mesa ocupa o resto, painel de tacada embaixo */
+  --bg:#0e1411; --panel:#161e19; --panel2:#1e2a23; --line:#2b3a31;
+  --text:#e9f0ea; --muted:#92a498; --accent:#ffd166;
+  --pa:#5ec8ff; --pb:#ff82bd; --pc:#b7f06b;
+  --display:'Barlow Condensed','Arial Narrow',sans-serif;
+  --body:'Barlow',system-ui,-apple-system,'Segoe UI',sans-serif;
+  color-scheme:dark;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--text);font-family:var(--body);overflow:hidden}
+#app{height:100%;display:flex;flex-direction:column;max-width:760px;margin:0 auto}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+button{font-family:var(--body);cursor:pointer;color:var(--text)}
+button:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button:disabled{opacity:.4;cursor:default}
+
+.top{display:flex;gap:8px;padding:calc(8px + env(safe-area-inset-top)) 12px 6px;align-items:stretch}
+.players{flex:1;display:flex;gap:8px;min-width:0}
+.trainbar{flex:1;display:flex;align-items:center;padding:0 14px;min-height:50px;border-radius:12px;border:1.5px solid var(--accent);background:var(--panel2);font:700 18px var(--display);letter-spacing:.3px;color:var(--accent)}
+.chip{flex:1;min-width:0;display:grid;grid-template-columns:auto 1fr;column-gap:8px;align-items:center;text-align:left;
+  background:var(--panel);border:1.5px solid var(--line);border-radius:12px;padding:5px 8px;min-height:50px}
+.chip .nm{grid-row:1/3;font:700 28px/1 var(--display);color:var(--c)}
+.chip .gr{font-weight:600;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chip .ct{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chip[aria-pressed="true"]{border-color:var(--c);background:var(--panel2);box-shadow:inset 0 0 0 1px var(--c)}
+.gear{flex:none;width:50px;border-radius:12px;border:1.5px solid var(--line);background:var(--panel);display:grid;place-items:center}
+.gear svg{width:22px;height:22px;stroke:var(--text);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#notice{margin:0 12px 4px;font-size:12.5px;color:var(--accent);min-height:0}
+#notice:empty{display:none}
+
+#stage{position:relative;flex:1;min-height:0}
+#cv{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+#hint{position:absolute;left:10px;right:10px;top:6px;background:rgba(14,20,17,.86);border:1px solid var(--line);border-radius:10px;
+  padding:7px 10px;font-size:12.5px;line-height:1.35;color:var(--text);pointer-events:none}
+#hint[hidden]{display:none}
+#fit{position:absolute;right:10px;bottom:8px;background:var(--panel);border:1.5px solid var(--line);border-radius:999px;padding:7px 14px;font-size:13px;font-weight:600}
+#fit[hidden]{display:none}
+
+.opts{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.opt{min-height:34px;border-radius:999px;border:1.5px solid var(--line);background:var(--panel2);font-size:12.5px;font-weight:600;padding:0 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.opt[aria-pressed="true"]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+
+.panel{background:var(--panel);border-top:1px solid var(--line);padding:8px 12px calc(10px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:8px}
+.rank{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px;scrollbar-width:none}
+.rank:empty{display:none}
+.rk{flex:none;display:flex;align-items:center;gap:7px;border:1.5px solid var(--line);background:var(--panel2);border-radius:999px;padding:3px 11px 3px 4px;font-size:13px;font-weight:600;min-height:32px}
+.rk[aria-pressed="true"]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.mb{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font:700 13px/1 var(--display);color:#fff;box-shadow:inset 0 -3px 5px rgba(0,0,0,.3)}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--dc)}
+.infobox{display:flex;gap:12px;align-items:flex-start}
+.infobox .info{flex:1;min-width:0}
+.cueball{flex:none;width:78px;text-align:center;touch-action:none;cursor:crosshair}
+.cueball:empty{display:none}
+.cueball svg{width:78px;height:78px;display:block}
+.cueball small{display:block;font-size:11.5px;line-height:1.2;color:var(--muted);margin-top:3px;font-weight:600}
+.info{min-height:84px}
+.info .t{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;font:700 20px/1.15 var(--display);letter-spacing:.2px}
+.pill{font:600 12px/1 var(--body);padding:4px 9px;border-radius:999px;color:#0c120f;background:var(--dc);letter-spacing:0}
+.info .d{margin-top:4px;font-size:13.5px;line-height:1.4;color:var(--muted)}
+.info .d b{color:var(--text);font-weight:600}
+.actions{display:grid;grid-template-columns:1.5fr 1fr 1fr 1fr;gap:8px}
+.btn{min-height:46px;border-radius:12px;border:1.5px solid var(--line);background:var(--panel2);font-weight:600;font-size:14px;padding:0 6px}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#1a1405;font-size:15px}
+.btn.warn{border-color:#ff7a59;color:#ff9a7a}
+
+.sheet{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:flex-end;justify-content:center;z-index:5}
+.sheet[hidden]{display:none}
+.card{width:min(560px,100%);max-height:92%;overflow:auto;background:var(--panel);border:1px solid var(--line);border-bottom:0;border-radius:18px 18px 0 0;padding:16px 16px calc(18px + env(safe-area-inset-bottom))}
+.card h2{margin:0 0 12px;font:700 24px/1 var(--display)}
+.grp{margin-bottom:16px}
+.lbl{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:6px;font-weight:600}
+.note{margin:0 0 8px;font-size:13.5px;color:var(--muted);line-height:1.4}
+.seg{display:flex;gap:6px}
+.seg button,.row button{flex:1;min-height:44px;border-radius:10px;border:1.5px solid var(--line);background:var(--panel2);font-weight:600;font-size:14px;padding:0 8px}
+.seg button[aria-pressed="true"]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.row{display:flex;gap:8px;margin-top:8px}
+.sel{display:flex;gap:8px;align-items:center;margin-bottom:8px;font-size:14px}
+.sel span{flex:1}
+select{min-height:44px;min-width:110px;background:var(--panel2);color:var(--text);border:1.5px solid var(--line);border-radius:10px;padding:0 10px;font:500 15px var(--body)}
+.wide{width:100%}
+
+#pcard canvas{width:100%;height:auto;display:block;border-radius:10px;background:#000;margin-bottom:10px;touch-action:none}
+.prow{display:flex;align-items:center;gap:8px;margin-bottom:6px;font-size:13px}
+.prow .sw{flex:none;width:20px;height:20px;border-radius:50%;border:1px solid rgba(255,255,255,.35)}
+.prow span.tx{flex:1;color:var(--muted)}
+.prow select{min-height:38px;min-width:96px;font-size:14px}
+.plist{max-height:200px;overflow:auto;margin-bottom:10px}
+input[type=range]{width:100%;accent-color:var(--accent)}
+@media (prefers-reduced-motion:no-preference){.chip,.btn,.rk{transition:border-color .12s,background .12s}}
+</style>
+</head>
+<body>
+<div id="app">
+  <h1 class="sr">Mira de Sinuca</h1>
+  <div class="top">
+    <div class="players" id="players"></div>
+    <button class="gear" id="btn-set" aria-label="Ajustes">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+    </button>
+  </div>
+  <div id="notice"></div>
+  <main id="stage">
+    <canvas id="cv" role="img" aria-label="Mesa de sinuca. Arraste as bolas para onde elas estão na mesa real."></canvas>
+    <div id="hint">Arraste as bolas até onde elas estão na mesa real. Toque numa bola para escolher o alvo e numa caçapa para trocar o destino. Dois dedos dão zoom.</div>
+    <button id="fit" hidden>Ver mesa inteira</button>
+  </main>
+  <section class="panel">
+    <div class="opts">
+      <button class="opt" id="modebtn" aria-pressed="false">Direta + tabela</button>
+      <button class="opt" id="spinbtn" aria-pressed="false">Auto: sem efeito</button>
+      <button class="opt" id="forcebtn" aria-pressed="false">Força: auto</button>
+    </div>
+    <div class="rank" id="rank"></div>
+    <div class="infobox">
+      <div class="cueball" id="cueball"></div>
+      <div class="info" id="info"></div>
+    </div>
+    <div class="actions">
+      <button class="btn primary" id="b-fell">Caiu</button>
+      <button class="btn" id="b-pass">Passar vez</button>
+      <button class="btn" id="b-undo">Desfazer</button>
+      <button class="btn" id="b-reset">Reiniciar</button>
+    </div>
+  </section>
+</div>
+
+<div class="sheet" id="sheet" hidden>
+  <div class="card" id="card" role="dialog" aria-label="Ajustes"></div>
+</div>
+<div class="sheet" id="psheet" hidden>
+  <div class="card" id="pcard" role="dialog" aria-label="Foto da mesa"></div>
+</div>
+<input type="file" id="photo-in" accept="image/*" capture="environment" hidden>
+
+<script src="vision.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
